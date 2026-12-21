@@ -19,4 +19,13 @@ python -m activation.selector --help
 
 At the end of warm-up, predicted-gain activation selects coordination when the predicted gain is positive. Otherwise, each turbine follows its local wind reference. The selected controller updates all nine targets every 30 s. Turbine measurements arrive with a 15 s delay. The yaw actuator tracks each target at up to 0.30 degrees per second.
 
-The package contains model parameters and training and inference code. Users supply observations for inference and paired trajectories for training. The linked guides define the input arrays, their units and the interface for collecting fresh training episodes with an external simulator. The code is intended for numerical wind farm studies.
+## Training data
+
+The [dataset](dataset/) contains three chronological collections of paired simulated episodes and the 96 calibration histories used to fit the energy gain predictor. To train on the recorded episodes or fit the predictor from the repository root, run
+
+~~~sh
+python -m training.train --episodes dataset/episodes_83 --seed 83 --output trained_83.npz
+python -m activation.fit --table dataset/calibration.csv --output fitted_model.json
+~~~
+
+Use the same initialization number in the episode directory name and the seed argument. For new closed-loop collection, the caller supplies an external simulator. Independent evaluation histories are held separately. All observations and energy values originate from numerical simulations.

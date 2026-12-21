@@ -2,7 +2,7 @@
 
 The included ridge model predicts the difference in 900 s farm energy between continuous policy activation (CPA) and local wind tracking (LWT). A positive prediction selects CPA. A zero or negative prediction selects LWT. The model runs once at the end of a 930 s warm-up.
 
-This directory contains the fitted model and Python programs. **Observations, training data and evaluation records are excluded.** The commands below use files supplied by the caller. Run them inside this directory with Python 3.10+ and NumPy 1.22+ installed.
+This directory contains the fitted model and Python programs. The paired calibration table is in `../dataset/calibration.csv`. For new predictions, supply a file of observations. Run them inside this directory with Python 3.10+ and NumPy 1.22+ installed.
 
 ## Apply the fitted model
 
@@ -19,7 +19,7 @@ The default model is `frozen_forecast.json`. To apply a different set of paramet
 ## Fit from a calibration table
 
 ```sh
-python3 -B fit.py --table calibration.csv --output fitted_model.json
+python3 -B fit.py --table ../dataset/calibration.csv --output fitted_model.json
 ```
 
 The study design has 96 unique histories with one row per combination of 16 cells and six ordinals. Row order is arbitrary. The CSV must have a header and the following columns.

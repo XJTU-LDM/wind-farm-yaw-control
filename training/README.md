@@ -1,6 +1,6 @@
 # Nine-turbine coordinated yaw policy
 
-The three graph policy actors implement continuous policy activation (CPA) for the nine-turbine study. Each file in `weights/` contains the frozen actor tensors for one initialization (83, 109 or 137), stored in NumPy format. Inference requires Python 3.10+, NumPy and PyTorch. The same dependencies support training with externally supplied episodes.
+The three graph policy actors implement continuous policy activation (CPA) for the nine-turbine study. Each file in `weights/` contains the frozen actor tensors for one initialization (83, 109 or 137), stored in NumPy format. Inference requires Python 3.10+, NumPy and PyTorch. The same dependencies support training on the supplied episodes.
 
 ## Use a frozen actor
 
@@ -30,7 +30,9 @@ Use `training.observation.state(ports, k, previous_action)` at k = 186 + 6j. The
 
 ## Train with paired episodes
 
-Supply a numerical NPZ file per initialization. Each row represents a complete episode. Keep rows in collection order and match the controlled and LWT runs on inflow, warm state and measurement errors. The training trajectories and wind-farm simulator are external inputs.
+Use the directory for the matching initialization in `dataset/`. Each row represents a complete episode. Keep rows in collection order and match the controlled and LWT runs on inflow, warm state and measurement errors. The learner reads each block of 12 episodes in order. Fresh simulations require an external wind farm model.
+
+The following arrays define the input after loading. The bundled files store observations as two arrays to avoid duplicating the same measurements across lagged features. The loader also accepts an expanded array named `obs`.
 
 | Key | Shape | Values |
 |---|---|---|
@@ -43,12 +45,12 @@ Supply a numerical NPZ file per initialization. Each row represents a complete e
 `training.replay.interval_energy` converts a (540, 9) array of simulated electrical power in watts at successive 5 s right endpoints into one row of interval energies. For each 30 s interval the reward is the paired energy difference divided by 136.0278235728419 kWh. The final controlled reward includes the tail differences with discounts 0.99 through 0.99³⁰. The final transition is terminal.
 
 ```bash
-python -m training.train --episodes episodes_83.npz --seed 83 --output trained_83.npz
+python -m training.train --episodes dataset/episodes_83 --seed 83 --output trained_83.npz
 ```
 
 The command starts a new fit on CPU. Pass `--device cuda` for a CUDA-enabled PyTorch installation. Supply a new output filename. Load the fitted actor with `training.policy.read_actor("trained_83.npz")`. The saved actors contain inference parameters only.
 
-The original schedule uses N = 612 episodes per initialization. Round 0 contains 12 shared gradual-inflow episodes with uniform random actions. Each of the next 50 rounds adds four episodes per inflow class, collected with the preceding policy. Each round runs 720 updates on the growing replay pool, with 256 joint transitions sampled uniformly with replacement per update. The 36,720 updates include 25,200 before the final 16 rounds and 11,520 thereafter. Shorter inputs in complete groups of 12 train for the corresponding number of rounds. See `config.json` for optimizer and control settings.
+The original schedule uses N = 612 episodes per initialization. Round 0 contains 12 shared gradual-inflow episodes with uniform random actions. Each of the next 50 rounds adds four episodes per inflow class, collected with the preceding policy. Each round runs 720 updates on the growing replay pool, with 256 joint transitions sampled uniformly with replacement per update. Each complete training sequence contains 36,720 updates. Shorter inputs in complete groups of 12 train for the corresponding number of rounds. See `config.json` for optimizer and control settings.
 
 For fresh closed-loop collection, call `training.train.fit(seed, collect_round)` from Python. Implement `collect_round(round_number, make_policy)` to return the five arrays above for 12 new episodes. For each episode, call `sample = make_policy(scenario_seed)` once, then `sample(state, j)` for j = 0, …, 59. The sampler uses uniform exploration in round 0 and the current stochastic actor thereafter. The caller supplies the plant dynamics, observations and matched energy measurements. The function returns the fitted actor.
 
