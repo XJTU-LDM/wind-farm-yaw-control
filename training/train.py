@@ -1,4 +1,4 @@
-"""Train CPA using externally supplied episodes or a Python rollout callback."""
+"""Train CPA using archived episodes or a Python rollout callback."""
 
 import argparse
 from pathlib import Path
@@ -72,9 +72,47 @@ def fit(seed, collect_round, rounds=LAST_ROUND + 1, device="cpu"):
     return learner.actor
 
 
+def unpack_observations(history, instant):
+    """Expand the same released record at multiple lookback indices without interpolation."""
+    if history.dtype != np.float32 or instant.dtype != np.float32:
+        raise ValueError("Expected float32 history and instantaneous channels")
+    n = len(history)
+    lag_s = C["history_lookback_s"]
+    oldest = max(lag_s) // C["hold_s"]
+    if history.shape != (n, DECISIONS + 1 + oldest, 9, 6) or instant.shape != (
+        n,
+        DECISIONS + 1,
+        9,
+        8,
+    ):
+        raise ValueError("Unexpected history or instant dimensions")
+    x = np.empty((n, DECISIONS + 1, 9, 64), dtype=np.float32)
+    for j, lag in enumerate(lag_s):
+        start = oldest - lag // C["hold_s"]
+        x[..., 8 * j : 8 * j + 6] = history[:, start : start + DECISIONS + 1]
+        x[..., 8 * j + 6] = (C["observation_lag_s"] + lag) / 615.0
+        x[..., 8 * j + 7] = 1.0
+    x[..., 56:] = instant
+    return x
+
+
 def read_episodes(path):
+    """Read either one NPZ or all chronological parts of a bundled initialization."""
+    path = Path(path)
+    if path.is_dir():
+        files = sorted(path.glob("*.npz"))
+        if [p.name for p in files] != [f"{j:02d}.npz" for j in range(1, 18)]:
+            raise ValueError("Supply the complete 17-part episode directory")
+        parts = [read_episodes(p) for p in files]
+        if any(len(part["obs"]) != 36 for part in parts):
+            raise ValueError("Expected 36 episodes per part")
+        return {k: np.concatenate([part[k] for part in parts]) for k in FIELDS}
     with np.load(path, allow_pickle=False) as a:
-        episodes = {k: a[k] for k in FIELDS}
+        episodes = {k: a[k] for k in FIELDS[1:]}
+        if "obs" in a:
+            episodes["obs"] = a["obs"]
+        else:
+            episodes["obs"] = unpack_observations(a["history"], a["instant"])
     n = len(episodes["obs"])
     if (
         not n
@@ -89,7 +127,7 @@ def read_episodes(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--episodes", type=Path, required=True, help="Ordered episodes in NPZ format"
+        "--episodes", type=Path, required=True, help="Episode directory or array file in NPZ format"
     )
     parser.add_argument(
         "--seed",
