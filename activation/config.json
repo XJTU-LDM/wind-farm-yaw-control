@@ -1,0 +1,37 @@
+{
+  "sample_interval_s": 5,
+  "samples": 120,
+  "last_release_s": -15,
+  "front_turbines_1_based": [
+    1,
+    4,
+    7
+  ],
+  "decision_interval_s": 30,
+  "evaluation_s": 900,
+  "policy_sources": [
+    83,
+    109,
+    137
+  ],
+  "pga": {
+    "lags_samples": [
+      6,
+      12,
+      18,
+      24,
+      30
+    ],
+    "direction_sd_floor_deg": 1.0,
+    "ridge_penalty": 2.0,
+    "standardization_floor": 1e-09,
+    "scale_multiplier": 1.4826,
+    "scale_clip_kWh": [
+      60.0,
+      180.0
+    ],
+    "activate_above_kWh": 0.0
+  },
+  "fit_cells": 16,
+  "fit_ordinals": 6
+}
